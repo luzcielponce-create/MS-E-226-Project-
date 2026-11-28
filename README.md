@@ -1,31 +1,71 @@
-# MS&E 226: Netflix Availability Prediction
+# MS&E 226: Netflix Availability Prediction (PART 2)
 
-## Project Overview
+## Branch & Project Overview
+This branch contains Part 2 of our project. It takes the prediction model selected in Part 1, evaluates it once on the untouched 20% holdout set, and then uses logistic regression to study which title characteristics are associated with Netflix availability.
+
 This project predicts the probability that a movie or TV show is available on Netflix using title characteristics, audience ratings, and popularity information.
 
 Our stakeholder is a streaming guide service, such as JustWatch, that could use these predictions to help prospective Netflix subscribers estimate how much of their watchlist may be available.
 
-The dataset reflects historical streaming availability through 2021, not Netflix's current catalog.
+The dataset reflects historical streaming availability through 2021 & 2022, not Netflix's current catalog.
+Part 1 (data cleaning, the 80/20 split, exploration, and model selection) is on the main branch.
 
-## Data Sources
+## Files
+'Part2_holdout_analysis.ipynb' : The full Part 2 analysis (all sections below)
+final_netflix_model.pkl	The saved Part 1 model: classification tree on Feature Set 3 (max_depth=8, min_samples_leaf=100), fit on all 11,906 development titles
+requirements.txt	Python package versions
+How to run
+Open Part2_holdout_analysis.ipynb in Google Colab.
+Upload these three files to /content (the Colab Files panel):
+explore_80.csv: development data (11,906 titles), created in Part 1
+holdout_20.csv: holdout data (2,977 titles), created in Part 1
+final_netflix_model.pkl: from this branch
+Run the cells in order. Each section depends on variables created by earlier cells.
 
-Our project combines streaming availability and title metadata from multiple sources:
+The bootstrap cell (Section 3c) takes a few minutes.
 
-- Movies on Netflix, Prime Video, Hulu and Disney+ (Kaggle, by Ruchi Bhatia): https://www.kaggle.com/datasets/ruchi798/movies-on-netflix-prime-video-hulu-and-disney
-- Netflix TV Shows and Movies (Kaggle, by Victor Soeiro): https://www.kaggle.com/datasets/victorsoeiro/netflix-tv-shows-and-movies 
-- TV shows on Netflix, Prime Video, Hulu and Disney+ (Kaggle, by Ruchi Bhatia): https://www.kaggle.com/datasets/ruchi798/tv-shows-on-netflix-prime-video-hulu-and-disney? 
-- IMDb non-commercial datasets, used for genre, runtime, ratings, and votes: https://datasets.imdbws.com/
+What each section does
 
-Permission: the IMDb data is released for personal, non-commercial use, so course projects can use this data. The Kaggle datasets are publicly downloadable and available.
+Setup. Loads the development and holdout data, splits off the outcome (Netflix: 1 = available, 0 = not), and checks that both files have the same 28 genre indicators.
 
-## Project Files
+Section 2: Prediction on the holdout. Loads the saved Part 1 pipeline and confirms it is the selected tree trained on all development data. It predicts the holdout without refitting anything, and reports log loss, misclassification, precision, and recall next to the Part 1 cross-validation results and a baseline that predicts the development Netflix share (37.7%) for every title.
 
-- `Final_Copy_of_TV_Shows_&_Movies_Streaming_Data.ipynb`: Cleans and merges the source datasets and constructs the Netflix availability outcome.
-- 'Holdout_Data.ipynb': Creates 80/20 exploration/holdout set. 
-- `Correlation_coefficients.ipynb`: Performs exploratory analysis.
-- `Prepping_models_prediction.ipynb`: Preprocessing, feature engineering, cross-validation, model comparison, and final model fitting.
-- 'final_netflix_model.pkl': Final model.
-- `requirements.txt`: Python package versions used to run the analysis.
+Section 3(a): Logistic regression on development data. Fits an unpenalized logistic regression with a specification fixed before the holdout was used:
+
+Predictors: release year (per decade), runtime (per 10 min), IMDb rating, Rotten Tomatoes (per 10 points), log2(1 + IMDb votes) (one unit = votes double), content type, age rating, and genre indicators
+Reference groups: movie (content type), "all" (age rating), and not that genre (each genre)
+Missing values: handled as in Part 1, using development-data medians
+Genres with fewer than 100 development titles (Adult, Film-Noir, News, Talk-Show, Game-Show) are excluded to avoid unstable estimates
+
+Section 3(b): Same model on the holdout. Refits the identical specification on the holdout, reusing the development-learned imputation. It compares odds ratios, confidence intervals, and significance between the two samples.
+
+Section 3(c): Bootstrap confidence intervals. Draws 500 bootstrap samples of the development data, re-learns the imputation medians in each, refits the model, and takes the middle 95% of each coefficient's estimates. It then compares these intervals with the standard regression-output intervals and plots both for every coefficient.
+
+Section 3(d): Multiple testing. Applies Bonferroni and Benjamini-Hochberg corrections to the 36 development p-values from 3(a).
+
+Outputs
+
+Running the notebook writes these files:
+
+File	Contents
+part2_section2_holdout_metrics.csv	Holdout metrics for the tree and the baseline
+part2_section3b_dev_vs_holdout.csv	Development vs. holdout odds ratios, CIs, and significance
+part2_section3c_bootstrap_ci.csv	Standard vs. bootstrap CIs for every coefficient
+part2_section3d_multiple_testing.csv	Raw, Bonferroni, and BH-adjusted p-values
+Key results
+Holdout prediction: log loss 0.560 (Part 1 CV: 0.565) vs. 0.671 for the baseline; misclassification 31.3% vs. 39.5%. The holdout results match cross-validation, so there is no sign of overfitting.
+Strongest associations: each decade newer multiplies the odds of being on Netflix by 2.3, each 10 Rotten Tomatoes points by 1.35, and TV shows have 1.33 times the odds of comparable movies. Release year and Rotten Tomatoes replicate in the holdout and survive both multiple-testing corrections.
+Bootstrap: intervals closely match the standard ones (median width ratio 1.01), and no coefficient changes significance.
+Multiple testing: 20 of 36 predictors are significant at α = 0.05; 18 remain under Benjamini-Hochberg and 7 under Bonferroni.
+Settings
+Random seed: 226
+Significance threshold: α = 0.05
+Bootstrap: 500 resamples, percentile intervals
+Classification threshold: 0.5
+Limitations
+The outcome is historical. Availability comes from sources collected in 2021 and July 2022, combined without recording which date applies to each title, so there is no single reference date. Results describe a past catalog, not Netflix today.
+Results are associations, not causes. For example, IMDb popularity may be a result of being on Netflix rather than a cause.
+Post-selection inference. The regression specification was informed by Part 1 exploration of the same development data, so development p-values may be optimistic. The holdout refit in 3(b) gives an independent check.
 
 ## Reproducing Our Analysis
 
